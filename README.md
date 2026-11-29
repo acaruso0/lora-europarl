@@ -7,4 +7,4 @@
 5) Train on it-de.
 6) Comparison pre-trained no fine-tuning, fine-tuning (LoRA), fine-tuning (full), training (full).
 7) Measure retention on fr-de and es-de after fine-tuning.
-8) Fine-tune (LoRA) on hu-de and compare with it-de results. 
+8) Fine-tune (LoRA) on fi-de and compare with it-de results. 
