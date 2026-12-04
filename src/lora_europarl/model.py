@@ -24,7 +24,7 @@ class Transformer(nn.Module):
             self.decoder_blocks.append(DecoderBlock(512, 8))
 
         self.linear = nn.Linear(512, enc.n_vocab)
-        self.activation = nn.Softmax(dim=-1)
+        # self.activation = nn.Softmax(dim=-1)
 
     def forward(self, src, src_mask, tgt, tgt_mask):
         src_h = self.embedding_in(src) + positional_encoding(torch.arange(src.shape[0]))[:, None, :]  # add device
@@ -38,6 +38,7 @@ class Transformer(nn.Module):
         for decoder_block in self.decoder_blocks:
             tgt_h = decoder_block(tgt_h, tgt_mask, src_h, src_mask)
 
-        out = self.activation(self.linear(tgt_h))
+        # out = self.activation(self.linear(tgt_h))
+        out = self.linear(tgt_h)
 
         return out

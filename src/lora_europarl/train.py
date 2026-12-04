@@ -1,4 +1,5 @@
 import torch
+import torch.nn as nn
 
 from .data import train_fi, train_fr, train_it
 from .data import test_fi, test_fr, test_it
@@ -10,7 +11,7 @@ if __name__ == "__main__":
     print(f'Training on {device}')
 
     model = Transformer()
-    # loss_fn = torch.nn.
+    loss_fn = nn.CrossEntropyLoss(ignore_index=20000, label_smoothing=0.1)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4)
 
     def train_one_epoch(training_loader):
@@ -24,27 +25,21 @@ if __name__ == "__main__":
             output = model(source,
                            source_mask,
                            target,
-                           target_mask)
+                           target_mask).transpose(-1, -2)
 
-            # loss = loss_fn(output, target)
-            # loss.backward()
+            loss = loss_fn(output, target)
+            loss.backward()
 
             optimizer.step()
 
-            # avg_loss += loss.item() * outputs.shape[0]
+            avg_loss += loss.item() * output.shape[0]
 
         return avg_loss / len(training_loader.dataset)
 
-    # epoch_number = 0
-    # EPOCHS = 2
-    # for epoch in range(EPOCHS):
-    #     print(f'EPOCH {epoch_number + 1}:')
+    epoch_number = 0
+    EPOCHS = 2
+    for epoch in range(EPOCHS):
+        print(f'EPOCH {epoch_number + 1}:')
 
-    model.train(True)
-    (source, source_mask,
-     target, target_mask) = next(iter(train_fr))
-    output = model(source,
-                   source_mask,
-                   target,
-                   target_mask)
-    #     avg_loss = train_one_epoch(train_fr)
+        model.train(True)
+        avg_loss = train_one_epoch(train_fr)
