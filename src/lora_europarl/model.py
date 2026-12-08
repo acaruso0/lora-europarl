@@ -27,8 +27,8 @@ class Transformer(nn.Module):
         # self.activation = nn.Softmax(dim=-1)
 
     def forward(self, src, src_mask, tgt, tgt_mask):
-        src_h = self.embedding_in(src) + positional_encoding(torch.arange(src.shape[0]))[:, None, :]  # add device
-        tgt_h = self.embedding_out(tgt) + positional_encoding(torch.arange(tgt.shape[0]))[:, None, :]  # add device
+        src_h = self.embedding_in(src) + positional_encoding(torch.arange(src.shape[1]))[None, :, :]  # add device
+        tgt_h = self.embedding_out(tgt) + positional_encoding(torch.arange(tgt.shape[1]))[None, :, :]  # add device
 
         # Encoder
         for encoder_block in self.encoder_blocks:
