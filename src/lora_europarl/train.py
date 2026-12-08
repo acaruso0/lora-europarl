@@ -10,7 +10,9 @@ if __name__ == "__main__":
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     print(f'Training on {device}')
 
-    model = Transformer()
+    model = Transformer(num_blocks=6,
+                        embed_dim=512,
+                        num_heads=8).to(device)
     loss_fn = nn.CrossEntropyLoss(ignore_index=200000, label_smoothing=0.1)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4)
 
@@ -20,6 +22,10 @@ if __name__ == "__main__":
         for i, data in enumerate(training_loader):
             (source, source_mask,
              target, target_mask) = data
+
+            (source, source_mask,
+             target, target_mask) = (source.to(device), source_mask.to(device),
+                                     target.to(device), target_mask.to(device))
 
             optimizer.zero_grad()
             output = model(source,
