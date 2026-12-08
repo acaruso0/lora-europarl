@@ -16,11 +16,15 @@ path = os.path.join('.', 'data', 'europarl', 'processed')
 
 
 def preprocess_dataset(ds, src, tgt):
-    # Remap tags, clean country codes, tokenize sentences.
-    return ds.map(lambda k: {
-        'src': enc.encode(TAG.sub(' ', k['translation'][src]).strip()),
-        'tgt': [enc.eot_token] + enc.encode(TAG.sub(' ', k['translation'][tgt]).strip()) + [enc.eot_token]
+    # Remap tags, clean country codes, tokenize sentences. Filter out empty sentences.
+    ds = ds.map(lambda j: {
+        'src': enc.encode(TAG.sub(' ', j['translation'][src]).strip()),
+        'tgt': [enc.eot_token] + enc.encode(TAG.sub(' ', j['translation'][tgt]).strip()) + [enc.eot_token]
     }, remove_columns=ds.column_names)
+
+    ds = ds.filter(lambda k: len(k['src']) > 0 and len(k['tgt']) > 2)
+
+    return ds
 
 def collate_fn(data):
     src, tgt = zip(*((el['src'], el['tgt']) for el in data))
