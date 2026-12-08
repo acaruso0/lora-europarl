@@ -9,10 +9,12 @@ from datasets import concatenate_datasets, load_dataset, load_from_disk
 LANGS = "BG|CS|DA|DE|EL|EN|ES|ET|FI|FR|GA|HU|IT|LT|LV|MT|NL|PL|PT|RO|SK|SL|SV"
 TAG = re.compile(rf"\s*\((?:{LANGS})\)\s*")
 
-enc = tiktoken.get_encoding("o200k_base")
+enc = tiktoken.get_encoding("r50k_base")
 assert enc.decode(enc.encode("hello world")) == "hello world"
 
 path = os.path.join('.', 'data', 'europarl', 'processed')
+
+BATCH_SIZE = 32
 
 
 def preprocess_dataset(ds, src, tgt):
@@ -38,8 +40,8 @@ def collate_fn(data):
     src_mask = src != -1
     tgt_mask = tgt != -1
 
-    src[~src_mask] = 200000
-    tgt[~tgt_mask] = 200000
+    src[~src_mask] = enc.eot_token
+    tgt[~tgt_mask] = enc.eot_token
 
     return src, src_mask, tgt, tgt_mask
 
@@ -61,13 +63,13 @@ except:
     fr = load_from_disk(os.path.join(path, 'french'))
     it = load_from_disk(os.path.join(path, 'italian'))
 
-train_fi = torch.utils.data.DataLoader(fi['train'], batch_size=64, shuffle=True)
-train_fr = torch.utils.data.DataLoader(fr['train'], batch_size=64, shuffle=True, collate_fn=collate_fn)
-train_it = torch.utils.data.DataLoader(it['train'], batch_size=64, shuffle=True)
+train_fi = torch.utils.data.DataLoader(fi['train'], batch_size=BATCH_SIZE, shuffle=True)
+train_fr = torch.utils.data.DataLoader(fr['train'], batch_size=BATCH_SIZE, shuffle=True, collate_fn=collate_fn)
+train_it = torch.utils.data.DataLoader(it['train'], batch_size=BATCH_SIZE, shuffle=True)
 
-test_fi = torch.utils.data.DataLoader(fi['test'], batch_size=64, shuffle=False)
-test_fr = torch.utils.data.DataLoader(fr['test'], batch_size=64, shuffle=False)
-test_it = torch.utils.data.DataLoader(it['test'], batch_size=64, shuffle=False)
+test_fi = torch.utils.data.DataLoader(fi['test'], batch_size=BATCH_SIZE, shuffle=False)
+test_fr = torch.utils.data.DataLoader(fr['test'], batch_size=BATCH_SIZE, shuffle=False)
+test_it = torch.utils.data.DataLoader(it['test'], batch_size=BATCH_SIZE, shuffle=False)
 
 if __name__ == "__main__":
     dataiter = iter(train_fr)

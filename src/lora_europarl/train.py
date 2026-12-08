@@ -13,7 +13,7 @@ if __name__ == "__main__":
     model = Transformer(num_blocks=6,
                         embed_dim=512,
                         num_heads=8).to(device)
-    loss_fn = nn.CrossEntropyLoss(ignore_index=200000, label_smoothing=0.1)
+    loss_fn = nn.CrossEntropyLoss(ignore_index=-100, label_smoothing=0.1)
     optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4)
 
     def train_one_epoch(training_loader):
@@ -33,7 +33,9 @@ if __name__ == "__main__":
                            target[:, :-1],
                            target_mask[:, :-1]).transpose(-1, -2)
 
-            loss = loss_fn(output, target[:, 1:])
+            labels = target.masked_fill(~target_mask, -100)[:, 1:]
+
+            loss = loss_fn(output, labels)
             loss.backward()
 
             optimizer.step()
