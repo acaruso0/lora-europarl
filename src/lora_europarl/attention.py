@@ -29,7 +29,7 @@ class Attention(nn.Module):
 
         # Q -> [B, H, M, HD]
         # K -> [B, H, N, HD]
-        scores = torch.matmul(Q, K.transpose(-1, -2)) / math.sqrt(embed_dim)
+        scores = torch.matmul(Q, K.transpose(-1, -2)) / math.sqrt(self.head_dim)
         if causal_mask.any():
             # b_m -> [B, 1, 1, N]
             # c_m -> [1, 1, M, N]
