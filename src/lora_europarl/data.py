@@ -15,16 +15,18 @@ assert enc.decode(enc.encode("hello world")) == "hello world"
 path = os.path.join('.', 'data', 'europarl', 'processed')
 
 BATCH_SIZE = 32
+LENGTH_CAP = 128
 
 
 def preprocess_dataset(ds, src, tgt):
-    # Remap tags, clean country codes, tokenize sentences. Filter out empty sentences.
+    # Remap tags, clean country codes, tokenize sentences. Filter out empty and long sentences.
     ds = ds.map(lambda j: {
         'src': enc.encode(TAG.sub(' ', j['translation'][src]).strip()),
         'tgt': [enc.eot_token] + enc.encode(TAG.sub(' ', j['translation'][tgt]).strip()) + [enc.eot_token]
     }, remove_columns=ds.column_names)
 
-    ds = ds.filter(lambda k: len(k['src']) > 0 and len(k['tgt']) > 2)
+    ds = ds.filter(lambda k: ((len(k['src']) > 0 and len(k['src']) <= LENGTH_CAP) and
+                              (len(k['tgt']) > 2 and len(k['tgt']) <= LENGTH_CAP + 2)))
 
     return ds
 
