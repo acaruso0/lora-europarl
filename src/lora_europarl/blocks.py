@@ -9,7 +9,7 @@ class EncoderBlock(nn.Module):
         super().__init__()
         self.self_attention = Attention(embed_dim, num_heads)
         self.norm1 = nn.LayerNorm(embed_dim)
-        self.mlp = MLP(embed_dim, [4*embed_dim, 4*embed_dim], embed_dim)
+        self.mlp = MLP(embed_dim, [4*embed_dim], embed_dim)
         self.norm2 = nn.LayerNorm(embed_dim)
 
     def forward(self, src, src_mask):
@@ -25,7 +25,7 @@ class DecoderBlock(nn.Module):
         self.norm1 = nn.LayerNorm(embed_dim)
         self.cross_attention = Attention(embed_dim, num_heads)
         self.norm2 = nn.LayerNorm(embed_dim)
-        self.mlp = MLP(embed_dim, [4*embed_dim, 4*embed_dim], embed_dim)
+        self.mlp = MLP(embed_dim, [4*embed_dim], embed_dim)
         self.norm3 = nn.LayerNorm(embed_dim)
 
     def forward(self, tgt, tgt_mask, src, src_mask):
