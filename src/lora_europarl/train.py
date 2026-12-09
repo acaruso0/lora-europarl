@@ -28,14 +28,17 @@ if __name__ == "__main__":
                                      target.to(device), target_mask.to(device))
 
             optimizer.zero_grad()
-            output = model(source,
-                           source_mask,
-                           target[:, :-1],
-                           target_mask[:, :-1]).transpose(-1, -2)
 
-            labels = target.masked_fill(~target_mask, -100)[:, 1:]
+            with torch.autocast(device_type=device.type, dtype=torch.bfloat16):
+                output = model(source,
+                               source_mask,
+                               target[:, :-1],
+                               target_mask[:, :-1]).transpose(-1, -2)
 
-            loss = loss_fn(output, labels)
+                labels = target.masked_fill(~target_mask, -100)[:, 1:]
+
+                loss = loss_fn(output, labels)
+
             loss.backward()
 
             optimizer.step()
