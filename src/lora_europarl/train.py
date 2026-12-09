@@ -14,7 +14,7 @@ if __name__ == "__main__":
                         embed_dim=512,
                         num_heads=8).to(device)
     loss_fn = nn.CrossEntropyLoss(ignore_index=-100, label_smoothing=0.1)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=2e-4, fused=True)
 
     def train_one_epoch(training_loader):
 
