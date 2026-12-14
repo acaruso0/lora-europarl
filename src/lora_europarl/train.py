@@ -18,6 +18,7 @@ if __name__ == "__main__":
 
     def train_one_epoch(training_loader):
 
+        n_tokens_epoch = 0
         avg_loss = 0.0
         for i, data in enumerate(training_loader):
             (source, source_mask,
@@ -43,9 +44,11 @@ if __name__ == "__main__":
 
             optimizer.step()
 
-            avg_loss += loss.item() * output.shape[0]
+            n_tokens_batch = target_mask[:, 1:].sum().item()
+            avg_loss += loss.item() * n_tokens_batch
+            n_tokens_epoch += n_tokens_batch
 
-        return avg_loss / len(training_loader.dataset)
+        return avg_loss / n_tokens_epoch
 
     epoch_number = 0
     EPOCHS = 2
@@ -54,3 +57,5 @@ if __name__ == "__main__":
 
         model.train(True)
         avg_loss = train_one_epoch(train_fr)
+
+        epoch_number += 1
