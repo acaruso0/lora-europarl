@@ -19,7 +19,7 @@ assert enc.decode(enc.encode("hello world")) == "hello world"
 
 path = os.path.join('.', 'data', 'europarl', 'processed')
 
-BUCKET_SIZE = 150000
+BUCKET_SIZE = 100000
 BATCH_SIZE = 4096
 LENGTH_CAP = 128
 assert LENGTH_CAP < BATCH_SIZE
@@ -60,7 +60,7 @@ class BucketSampler(Sampler):
 
         self.shuffle = shuffle
 
-        lengths = [ len(sample['src']) for sample in data ]
+        lengths = [ max(len(sample['src']), len(sample['tgt']) - 1) for sample in data ]
         self.num_buckets = len(data) // bucket_size
         bins = np.quantile(lengths, np.linspace(0, 1, self.num_buckets + 1))
         bins[0] = -np.inf
