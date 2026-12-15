@@ -35,8 +35,19 @@ def preprocess_dataset(ds, src, tgt):
         'tgt': [enc.eot_token] + enc.encode(TAG.sub(' ', j['translation'][tgt]).strip()) + [enc.eot_token]
     }, remove_columns=ds.column_names)
 
+    seen = set()
+    def is_unseen(data):
+        key = (tuple(data['src']), tuple(data['tgt']))
+
+        if key in seen:
+            return False
+
+        seen.add(key)
+        return True
+
     return ds.filter(lambda k: ((len(k['src']) > 0 and len(k['src']) <= LENGTH_CAP) and
-                                (len(k['tgt']) > 2 and len(k['tgt']) <= LENGTH_CAP + 2)))
+                                (len(k['tgt']) > 2 and len(k['tgt']) <= LENGTH_CAP + 2) and
+                                is_unseen(k)))
 
 # def intersect_and_split(datasets, split=0.1):
 #     # Intersect the datasets in the target language and select a test set as big as required by the largest set.
