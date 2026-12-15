@@ -5,8 +5,9 @@ import torch
 import tiktoken
 import numpy as np
 
-from random import shuffle
-from datasets import concatenate_datasets, load_dataset, load_from_disk
+import random
+from operator import itemgetter
+from datasets import concatenate_datasets, load_dataset, load_from_disk, DatasetDict
 
 from torch.utils.data import Sampler
 
@@ -18,6 +19,9 @@ enc = tiktoken.get_encoding("r50k_base")
 assert enc.decode(enc.encode("hello world")) == "hello world"
 
 path = os.path.join('.', 'data', 'europarl', 'processed')
+
+SEED = 7
+rng = random.Random(SEED)
 
 BUCKET_SIZE = 100000
 BATCH_SIZE = 4096
@@ -31,10 +35,26 @@ def preprocess_dataset(ds, src, tgt):
         'tgt': [enc.eot_token] + enc.encode(TAG.sub(' ', j['translation'][tgt]).strip()) + [enc.eot_token]
     }, remove_columns=ds.column_names)
 
-    ds = ds.filter(lambda k: ((len(k['src']) > 0 and len(k['src']) <= LENGTH_CAP) and
-                              (len(k['tgt']) > 2 and len(k['tgt']) <= LENGTH_CAP + 2)))
+    return ds.filter(lambda k: ((len(k['src']) > 0 and len(k['src']) <= LENGTH_CAP) and
+                                (len(k['tgt']) > 2 and len(k['tgt']) <= LENGTH_CAP + 2)))
 
-    return ds
+def intersect_and_split(datasets, split=0.1):
+    # Intersect the datasets in the target language and select a test set as big as required by the largest set.
+    assert split > 0.0 and split < 1.0
+
+    keys = [[ tuple(x) for x in ds['tgt'] ] for ds in datasets ]
+    common = set(keys[0]).intersection(*keys[1:])
+
+    n_test = max(int(ds.num_rows * split) for ds in datasets)
+    assert n_test < len(common)
+
+    # sorted() is needed to counteract the set randomization.
+    test_keys = rng.sample(sorted(common), n_test)
+
+    return [ DatasetDict(
+        train=ds.select([ i for i, t in enumerate(k) if t not in test_keys ]),
+        test=ds.select([ i for i, t in enumerate(k) if t in test_keys ])
+    ) for ds, k in zip(datasets, keys) ]
 
 def collate_fn(data):
     src, tgt = zip(*((el['src'], el['tgt']) for el in data))
@@ -81,7 +101,7 @@ class BucketSampler(Sampler):
             maybe_shuffled = np.random.permutation(self.buckets[idx]) if self.shuffle else self.buckets[idx]
             batches += np.array_split(maybe_shuffled, self.batches_per_bucket[idx])
         if self.shuffle:
-            shuffle(batches)
+            rng.shuffle(batches)
 
         for batch in batches:
             yield batch.tolist()
@@ -96,13 +116,18 @@ except:
     de_fr = load_dataset("Helsinki-NLP/europarl", "de-fr", split="train")
     de_it = load_dataset("Helsinki-NLP/europarl", "de-it", split="train")
 
-    preprocess_dataset(de_fi, 'fi', 'de').train_test_split(0.1).save_to_disk(os.path.join(path, 'finnish'))
-    preprocess_dataset(de_fr, 'fr', 'de').train_test_split(0.1).save_to_disk(os.path.join(path, 'french'))
-    preprocess_dataset(de_it, 'it', 'de').train_test_split(0.1).save_to_disk(os.path.join(path, 'italian'))
+    fi = preprocess_dataset(de_fi, 'fi', 'de')
+    fr = preprocess_dataset(de_fr, 'fr', 'de')
+    it = preprocess_dataset(de_it, 'it', 'de')
 
-    fi = load_from_disk(os.path.join(path, 'finnish'))
-    fr = load_from_disk(os.path.join(path, 'french'))
-    it = load_from_disk(os.path.join(path, 'italian'))
+    fi, fr, it = intersect_and_split([fi, fr, it], split=0.1)
+
+    fi.save_to_disk(os.path.join(path, 'finnish'))
+    fr.save_to_disk(os.path.join(path, 'french'))
+    it.save_to_disk(os.path.join(path, 'italian'))
+
+
+print(fr)
 
 train_fi_sampler = BucketSampler(fi['train'], BUCKET_SIZE, BATCH_SIZE, shuffle=True)
 train_fr_sampler = BucketSampler(fr['train'], BUCKET_SIZE, BATCH_SIZE, shuffle=True)
