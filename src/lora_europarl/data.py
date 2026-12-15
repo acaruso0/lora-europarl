@@ -38,23 +38,53 @@ def preprocess_dataset(ds, src, tgt):
     return ds.filter(lambda k: ((len(k['src']) > 0 and len(k['src']) <= LENGTH_CAP) and
                                 (len(k['tgt']) > 2 and len(k['tgt']) <= LENGTH_CAP + 2)))
 
+# def intersect_and_split(datasets, split=0.1):
+#     # Intersect the datasets in the target language and select a test set as big as required by the largest set.
+#     assert split > 0.0 and split < 1.0
+#
+#     keys = [[ tuple(x) for x in ds['tgt'] ] for ds in datasets ]
+#     common = set(keys[0]).intersection(*keys[1:])
+#
+#     n_test = max(int(ds.num_rows * split) for ds in datasets)
+#     assert n_test < len(common)
+#
+#     # sorted() is needed to counteract the set randomization.
+#     test_keys = rng.sample(sorted(common), n_test)
+#
+#     return [ DatasetDict(
+#         train=ds.select([ i for i, t in enumerate(k) if t not in test_keys ]),
+#         test=ds.select([ i for i, t in enumerate(k) if t in test_keys ])
+#     ) for ds, k in zip(datasets, keys) ]
+
 def intersect_and_split(datasets, split=0.1):
-    # Intersect the datasets in the target language and select a test set as big as required by the largest set.
-    assert split > 0.0 and split < 1.0
+    # Claude implementation of intersect_and_split
+    import pyarrow as pa
+    import pyarrow.compute as pc
 
-    keys = [[ tuple(x) for x in ds['tgt'] ] for ds in datasets ]
-    common = set(keys[0]).intersection(*keys[1:])
+    def tgt_keys(ds, col='tgt'):
+        arr = ds.with_format('arrow')[col]
+        arr = arr.combine_chunks() if isinstance(arr, pa.ChunkedArray) else arr
+        offsets = arr.offsets.to_numpy().astype(np.int64)
+        values = arr.values.to_numpy()
+        return pa.LargeBinaryArray.from_buffers(
+            pa.large_binary(), len(arr),
+            [None, pa.py_buffer(offsets * values.itemsize), pa.py_buffer(values.view(np.uint8))])
 
+    keys = [tgt_keys(ds) for ds in datasets]
+    common = pc.unique(keys[0])
+    for k in keys[1:]:
+        common = common.filter(pc.is_in(common, value_set=k))
     n_test = max(int(ds.num_rows * split) for ds in datasets)
     assert n_test < len(common)
-
-    # sorted() is needed to counteract the set randomization.
-    test_keys = rng.sample(sorted(common), n_test)
-
-    return [ DatasetDict(
-        train=ds.select([ i for i, t in enumerate(k) if t not in test_keys ]),
-        test=ds.select([ i for i, t in enumerate(k) if t in test_keys ])
-    ) for ds, k in zip(datasets, keys) ]
+    common = common.take(pc.sort_indices(common))   # deterministic order
+    pick = np.random.default_rng(SEED).choice(len(common), n_test, replace=False)
+    test_keys = common.take(pa.array(pick))
+    out = []
+    for ds, k in zip(datasets, keys):
+        m = pc.is_in(k, value_set=test_keys).to_numpy(zero_copy_only=False)
+        out.append(DatasetDict(train=ds.select(np.flatnonzero(~m)),
+                               test=ds.select(np.flatnonzero(m))))
+    return out
 
 def collate_fn(data):
     src, tgt = zip(*((el['src'], el['tgt']) for el in data))
